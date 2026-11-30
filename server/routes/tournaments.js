@@ -4,6 +4,8 @@ import pool from '../db.js';
 const router = Router();
 const MODES = ['online', 'in_person'];
 const BEST_OF = [1, 3];
+const GAME_RESULTS = ['win', 'loss', 'tie'];
+const ROUND_TYPES = ['played', 'id', 'no_show', 'bye'];
 
 // ¿Es una fecha real con formato AAAA-MM-DD? (rechaza cosas como 2026-02-30)
 function isValidDate(value) {
@@ -12,38 +14,32 @@ function isValidDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-// Convierte el :id de la URL en número; si no sirve, devuelve null
+// Convierte un id de la URL en número; si no sirve, devuelve null
 function parseId(raw) {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-// Lista de torneos del usuario con su récord por rondas
-router.get('/', async (req, res) => {
+// ¿El deck existe y es global o del usuario?
+async function deckIsVisible(deckId, userId) {
   const { rows } = await pool.query(
-    `SELECT t.id, t.name, to_char(t.played_on, 'YYYY-MM-DD') AS played_on,
-            t.mode, t.best_of, t.notes, t.finished_at, t.created_at,
-            t.my_deck_id, d.name AS my_deck, d.icons AS my_icons,
-            COUNT(r.id)::int AS rounds,
-            (COUNT(r.id) FILTER (WHERE r.result IN ('win', 'no_show', 'bye')))::int AS wins,
-            (COUNT(r.id) FILTER (WHERE r.result = 'loss'))::int AS losses,
-            (COUNT(r.id) FILTER (WHERE r.result IN ('tie', 'id')))::int AS ties
-       FROM tournaments t
-       JOIN decks d ON d.id = t.my_deck_id
-       LEFT JOIN tournament_rounds r ON r.tournament_id = t.id
-      WHERE t.user_id = $1
-      GROUP BY t.id, d.id
-      ORDER BY t.played_on DESC, t.created_at DESC`,
-    [req.user.id]
+    'SELECT id FROM decks WHERE id = $1 AND (user_id IS NULL OR user_id = $2)',
+    [deckId, userId]
   );
-  res.json({ tournaments: rows });
-});
+  return rows.length > 0;
+}
 
-// Un torneo con sus rondas, y cada ronda con sus juegos
-router.get('/:id', async (req, res) => {
-  const id = parseId(req.params.id);
-  if (!id) return res.status(400).json({ error: 'Id inválido' });
+// Busca un torneo del usuario (solo lo necesario para validar)
+async function findTournament(id, userId) {
+  const { rows } = await pool.query(
+    'SELECT id, best_of, finished_at FROM tournaments WHERE id = $1 AND user_id = $2',
+    [id, userId]
+  );
+  return rows[0] ?? null;
+}
 
+// Un torneo completo: datos, rondas y juegos de cada ronda
+async function loadTournament(id, userId) {
   const { rows: found } = await pool.query(
     `SELECT t.id, t.name, to_char(t.played_on, 'YYYY-MM-DD') AS played_on,
             t.mode, t.best_of, t.notes, t.finished_at, t.created_at,
@@ -51,10 +47,10 @@ router.get('/:id', async (req, res) => {
        FROM tournaments t
        JOIN decks d ON d.id = t.my_deck_id
       WHERE t.id = $1 AND t.user_id = $2`,
-    [id, req.user.id]
+    [id, userId]
   );
   const tournament = found[0];
-  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' });
+  if (!tournament) return null;
 
   const { rows: rounds } = await pool.query(
     `SELECT r.id, r.round_number, r.result, r.notes,
@@ -81,6 +77,118 @@ router.get('/:id', async (req, res) => {
     games: games.filter((g) => g.round_id === round.id),
   }));
 
+  return tournament;
+}
+
+// Resultado de la ronda según sus juegos: gana quien ganó más juegos
+function roundResultFromGames(games) {
+  const wins = games.filter((g) => g.result === 'win').length;
+  const losses = games.filter((g) => g.result === 'loss').length;
+  if (wins > losses) return 'win';
+  if (losses > wins) return 'loss';
+  return 'tie';
+}
+
+// Revisa los datos de una ronda. Devuelve un mensaje de error, o null si todo está bien
+function validateRound({ type, opp_deck_id, games, notes }, bestOf) {
+  if (!ROUND_TYPES.includes(type)) return 'El tipo de ronda debe ser played, id, no_show o bye';
+  if (opp_deck_id !== null && !Number.isInteger(opp_deck_id)) return 'El deck rival no es válido';
+  if (typeof notes !== 'string' || notes.length > 2000) {
+    return 'Las notas deben ser texto de máximo 2000 caracteres';
+  }
+  if (!Array.isArray(games)) return 'Los juegos deben ser una lista';
+
+  // ID, No show y Bye: sin juegos (y el Bye, sin rival)
+  if (type !== 'played') {
+    if (games.length > 0) return 'Un ID, No show o Bye no lleva juegos';
+    if (type === 'bye' && opp_deck_id !== null) return 'Un Bye no tiene rival';
+    return null;
+  }
+
+  // Ronda jugada: rival obligatorio y entre 1 y best_of juegos
+  if (opp_deck_id === null) return 'Elige el deck rival';
+  if (games.length === 0 || games.length > bestOf) return `Registra entre 1 y ${bestOf} juegos`;
+
+  let wins = 0;
+  let losses = 0;
+  for (const game of games) {
+    if (wins === 2 || losses === 2) return 'Sobran juegos: alguien ya había ganado 2';
+    if (!GAME_RESULTS.includes(game?.result)) return 'Cada juego debe ser win, loss o tie';
+    if (typeof game.went_first !== 'boolean') return 'Indica si fuiste primero o segundo en cada juego';
+    if (game.result === 'win') wins++;
+    if (game.result === 'loss') losses++;
+  }
+  return null;
+}
+
+// Validaciones comunes para crear o editar una ronda.
+// Devuelve { status, error } si algo falla, o { tournament, round } si todo está bien.
+async function prepareRound(req) {
+  const tournamentId = parseId(req.params.id);
+  if (!tournamentId) return { status: 400, error: 'Id inválido' };
+
+  const tournament = await findTournament(tournamentId, req.user.id);
+  if (!tournament) return { status: 404, error: 'Torneo no encontrado' };
+  if (tournament.finished_at) {
+    return { status: 409, error: 'El torneo está finalizado. Reábrelo para editar sus rondas' };
+  }
+
+  const { type, opp_deck_id = null, games = [], notes = '' } = req.body ?? {};
+  const round = { type, opp_deck_id, games, notes };
+
+  const error = validateRound(round, tournament.best_of);
+  if (error) return { status: 400, error };
+
+  if (round.opp_deck_id !== null && !(await deckIsVisible(round.opp_deck_id, req.user.id))) {
+    return { status: 400, error: 'El deck rival no existe' };
+  }
+
+  round.result = round.type === 'played' ? roundResultFromGames(round.games) : round.type;
+  round.notes = round.notes.trim();
+  return { tournament, round };
+}
+
+// Guarda los juegos de una ronda, numerados 1, 2, 3 según su orden
+async function insertGames(client, roundId, games) {
+  for (const [index, game] of games.entries()) {
+    await client.query(
+      'INSERT INTO round_games (round_id, game_number, result, went_first) VALUES ($1, $2, $3, $4)',
+      [roundId, index + 1, game.result, game.went_first]
+    );
+  }
+}
+
+// ---------- TORNEOS ----------
+
+// Lista de torneos del usuario con su récord por rondas
+router.get('/', async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT t.id, t.name, to_char(t.played_on, 'YYYY-MM-DD') AS played_on,
+            t.mode, t.best_of, t.notes, t.finished_at, t.created_at,
+            t.my_deck_id, d.name AS my_deck, d.icons AS my_icons,
+            COUNT(r.id)::int AS rounds,
+            (COUNT(r.id) FILTER (WHERE r.result IN ('win', 'no_show', 'bye')))::int AS wins,
+            (COUNT(r.id) FILTER (WHERE r.result = 'loss'))::int AS losses,
+            (COUNT(r.id) FILTER (WHERE r.result IN ('tie', 'id')))::int AS ties
+       FROM tournaments t
+       JOIN decks d ON d.id = t.my_deck_id
+       LEFT JOIN tournament_rounds r ON r.tournament_id = t.id
+      WHERE t.user_id = $1
+      GROUP BY t.id, d.id
+      ORDER BY t.played_on DESC, t.created_at DESC`,
+    [req.user.id]
+  );
+  res.json({ tournaments: rows });
+});
+
+// Un torneo con sus rondas y juegos
+router.get('/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Id inválido' });
+
+  const tournament = await loadTournament(id, req.user.id);
+  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' });
+
   res.json({ tournament });
 });
 
@@ -106,21 +214,14 @@ router.post('/', async (req, res) => {
   if (typeof notes !== 'string' || notes.length > 2000) {
     return res.status(400).json({ error: 'Las notas deben ser texto de máximo 2000 caracteres' });
   }
-
-  // El deck tiene que existir y ser global o tuyo
-  const { rows: visible } = await pool.query(
-    'SELECT id FROM decks WHERE id = $1 AND (user_id IS NULL OR user_id = $2)',
-    [my_deck_id, req.user.id]
-  );
-  if (visible.length === 0) {
+  if (!(await deckIsVisible(my_deck_id, req.user.id))) {
     return res.status(400).json({ error: 'El deck no existe' });
   }
 
   const { rows } = await pool.query(
     `INSERT INTO tournaments (user_id, name, played_on, mode, best_of, my_deck_id, notes)
      VALUES ($1, $2, COALESCE($3::date, CURRENT_DATE), $4, $5, $6, $7)
-     RETURNING id, name, to_char(played_on, 'YYYY-MM-DD') AS played_on,
-               mode, best_of, my_deck_id, notes, finished_at, created_at`,
+     RETURNING id`,
     [req.user.id, name.trim(), played_on ?? null, mode, best_of, my_deck_id, notes.trim()]
   );
 
@@ -130,7 +231,28 @@ router.post('/', async (req, res) => {
     [req.user.id, my_deck_id]
   );
 
-  res.status(201).json({ tournament: rows[0] });
+  res.status(201).json({ tournament: await loadTournament(rows[0].id, req.user.id) });
+});
+
+// Finalizar o reabrir un torneo: body { finished: true | false }
+router.patch('/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: 'Id inválido' });
+
+  const { finished } = req.body ?? {};
+  if (typeof finished !== 'boolean') {
+    return res.status(400).json({ error: 'Indica finished: true o false' });
+  }
+
+  const { rowCount } = await pool.query(
+    `UPDATE tournaments
+        SET finished_at = CASE WHEN $1 THEN COALESCE(finished_at, now()) ELSE NULL END
+      WHERE id = $2 AND user_id = $3`,
+    [finished, id, req.user.id]
+  );
+  if (rowCount === 0) return res.status(404).json({ error: 'Torneo no encontrado' });
+
+  res.json({ tournament: await loadTournament(id, req.user.id) });
 });
 
 // Borrar un torneo (sus rondas y juegos se borran solos por el CASCADE)
@@ -146,6 +268,110 @@ router.delete('/:id', async (req, res) => {
     return res.status(404).json({ error: 'Torneo no encontrado' });
   }
   res.status(204).end();
+});
+
+// ---------- RONDAS ----------
+
+// Agregar una ronda al final del torneo
+router.post('/:id/rounds', async (req, res) => {
+  const prep = await prepareRound(req);
+  if (prep.error) return res.status(prep.status).json({ error: prep.error });
+  const { tournament, round } = prep;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `INSERT INTO tournament_rounds (tournament_id, round_number, opp_deck_id, result, notes)
+       VALUES (
+         $1,
+         (SELECT COALESCE(MAX(round_number), 0) + 1 FROM tournament_rounds WHERE tournament_id = $1),
+         $2, $3, $4
+       )
+       RETURNING id`,
+      [tournament.id, round.opp_deck_id, round.result, round.notes]
+    );
+    await insertGames(client, rows[0].id, round.games);
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  res.status(201).json({ tournament: await loadTournament(tournament.id, req.user.id) });
+});
+
+// Editar una ronda: cambia sus datos y reemplaza todos sus juegos
+router.put('/:id/rounds/:roundId', async (req, res) => {
+  const roundId = parseId(req.params.roundId);
+  if (!roundId) return res.status(400).json({ error: 'Id de ronda inválido' });
+
+  const prep = await prepareRound(req);
+  if (prep.error) return res.status(prep.status).json({ error: prep.error });
+  const { tournament, round } = prep;
+
+  let found = true;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rowCount } = await client.query(
+      `UPDATE tournament_rounds
+          SET opp_deck_id = $1, result = $2, notes = $3
+        WHERE id = $4 AND tournament_id = $5`,
+      [round.opp_deck_id, round.result, round.notes, roundId, tournament.id]
+    );
+
+    if (rowCount === 0) {
+      found = false;
+      await client.query('ROLLBACK');
+    } else {
+      await client.query('DELETE FROM round_games WHERE round_id = $1', [roundId]);
+      await insertGames(client, roundId, round.games);
+      await client.query('COMMIT');
+    }
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  if (!found) return res.status(404).json({ error: 'Ronda no encontrada' });
+  res.json({ tournament: await loadTournament(tournament.id, req.user.id) });
+});
+
+// Borrar una ronda (solo la última, para que no queden huecos en la numeración)
+router.delete('/:id/rounds/:roundId', async (req, res) => {
+  const tournamentId = parseId(req.params.id);
+  const roundId = parseId(req.params.roundId);
+  if (!tournamentId || !roundId) return res.status(400).json({ error: 'Id inválido' });
+
+  const tournament = await findTournament(tournamentId, req.user.id);
+  if (!tournament) return res.status(404).json({ error: 'Torneo no encontrado' });
+  if (tournament.finished_at) {
+    return res.status(409).json({ error: 'El torneo está finalizado. Reábrelo para editar sus rondas' });
+  }
+
+  const { rows } = await pool.query(
+    `SELECT r.round_number,
+            (SELECT MAX(round_number) FROM tournament_rounds WHERE tournament_id = $2) AS last_number
+       FROM tournament_rounds r
+      WHERE r.id = $1 AND r.tournament_id = $2`,
+    [roundId, tournament.id]
+  );
+  const target = rows[0];
+  if (!target) return res.status(404).json({ error: 'Ronda no encontrada' });
+  if (target.round_number !== target.last_number) {
+    return res.status(409).json({ error: 'Solo puedes borrar la última ronda. Para corregir otra, edítala' });
+  }
+
+  await pool.query('DELETE FROM tournament_rounds WHERE id = $1', [roundId]);
+  res.json({ tournament: await loadTournament(tournament.id, req.user.id) });
 });
 
 export default router;
