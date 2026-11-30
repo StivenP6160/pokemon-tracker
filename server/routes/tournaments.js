@@ -6,6 +6,15 @@ const MODES = ['online', 'in_person'];
 const BEST_OF = [1, 3];
 const GAME_RESULTS = ['win', 'loss', 'tie'];
 const ROUND_TYPES = ['played', 'id', 'no_show', 'bye'];
+const EMPTY_RECORD = { total: 0, wins: 0, losses: 0, ties: 0 };
+
+// Filtro común de las estadísticas: tus torneos y, si los mandas, un torneo o un deck.
+// $1 = tu usuario, $2 = id del torneo (o null), $3 = id de tu deck (o null)
+const STATS_FILTER = `
+  t.user_id = $1
+  AND ($2::int IS NULL OR t.id = $2)
+  AND ($3::int IS NULL OR t.my_deck_id = $3)
+`;
 
 // ¿Es una fecha real con formato AAAA-MM-DD? (rechaza cosas como 2026-02-30)
 function isValidDate(value) {
@@ -18,6 +27,17 @@ function isValidDate(value) {
 function parseId(raw) {
   const id = Number(raw);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// Agrega los porcentajes a un récord (con 1 decimal)
+function withRates(record) {
+  const pct = (n) => (record.total === 0 ? 0 : Math.round((n / record.total) * 1000) / 10);
+  return {
+    ...record,
+    win_rate: pct(record.wins),
+    loss_rate: pct(record.losses),
+    tie_rate: pct(record.ties),
+  };
 }
 
 // ¿El deck existe y es global o del usuario?
@@ -157,6 +177,83 @@ async function insertGames(client, roundId, games) {
     );
   }
 }
+
+// ---------- ESTADÍSTICAS ----------
+// Va ANTES de "/:id": si no, Express creería que "stats" es el id de un torneo.
+
+router.get('/stats', async (req, res) => {
+  // Filtros opcionales de la URL: ?tournament_id=1 o ?my_deck_id=67
+  const { tournament_id, my_deck_id } = req.query;
+  const tournamentId = tournament_id ? parseId(tournament_id) : null;
+  const myDeckId = my_deck_id ? parseId(my_deck_id) : null;
+
+  if (tournament_id && !tournamentId) {
+    return res.status(400).json({ error: 'tournament_id inválido' });
+  }
+  if (my_deck_id && !myDeckId) {
+    return res.status(400).json({ error: 'my_deck_id inválido' });
+  }
+
+  const params = [req.user.id, tournamentId, myDeckId];
+
+  // Las 3 consultas no dependen entre sí: las lanzamos al mismo tiempo
+  const [roundsResult, turnsResult, matchupsResult] = await Promise.all([
+    // 1. Récord por rondas (No show y Bye = victoria, ID = empate)
+    pool.query(
+      `SELECT COUNT(*)::int AS total,
+              (COUNT(*) FILTER (WHERE r.result IN ('win', 'no_show', 'bye')))::int AS wins,
+              (COUNT(*) FILTER (WHERE r.result = 'loss'))::int AS losses,
+              (COUNT(*) FILTER (WHERE r.result IN ('tie', 'id')))::int AS ties
+         FROM tournament_rounds r
+         JOIN tournaments t ON t.id = r.tournament_id
+        WHERE ${STATS_FILTER}`,
+      params
+    ),
+
+    // 2. Yendo primero / segundo, contado por juego
+    pool.query(
+      `SELECT g.went_first,
+              COUNT(*)::int AS total,
+              (COUNT(*) FILTER (WHERE g.result = 'win'))::int AS wins,
+              (COUNT(*) FILTER (WHERE g.result = 'loss'))::int AS losses,
+              (COUNT(*) FILTER (WHERE g.result = 'tie'))::int AS ties
+         FROM round_games g
+         JOIN tournament_rounds r ON r.id = g.round_id
+         JOIN tournaments t ON t.id = r.tournament_id
+        WHERE ${STATS_FILTER}
+        GROUP BY g.went_first`,
+      params
+    ),
+
+    // 3. Matchups: solo rondas jugadas (sin ID, No show ni Bye)
+    pool.query(
+      `SELECT d.id AS opp_deck_id, d.name AS opp_deck, d.icons AS opp_icons,
+              COUNT(*)::int AS total,
+              (COUNT(*) FILTER (WHERE r.result = 'win'))::int AS wins,
+              (COUNT(*) FILTER (WHERE r.result = 'loss'))::int AS losses,
+              (COUNT(*) FILTER (WHERE r.result = 'tie'))::int AS ties
+         FROM tournament_rounds r
+         JOIN tournaments t ON t.id = r.tournament_id
+         JOIN decks d ON d.id = r.opp_deck_id
+        WHERE ${STATS_FILTER}
+          AND r.result IN ('win', 'loss', 'tie')
+        GROUP BY d.id
+        ORDER BY total DESC, d.name`,
+      params
+    ),
+  ]);
+
+  const turns = turnsResult.rows;
+  const first = turns.find((row) => row.went_first === true);
+  const second = turns.find((row) => row.went_first === false);
+
+  res.json({
+    rounds: withRates(roundsResult.rows[0]),
+    going_first: withRates(first ? { ...first, went_first: undefined } : EMPTY_RECORD),
+    going_second: withRates(second ? { ...second, went_first: undefined } : EMPTY_RECORD),
+    by_matchup: matchupsResult.rows.map(withRates),
+  });
+});
 
 // ---------- TORNEOS ----------
 
