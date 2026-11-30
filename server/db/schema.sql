@@ -58,3 +58,48 @@ CREATE TABLE IF NOT EXISTS user_decks (
 INSERT INTO user_decks (user_id, deck_id)
 SELECT DISTINCT user_id, my_deck_id FROM matches
 ON CONFLICT DO NOTHING;
+
+-- ============================================================
+-- TORNEOS (fase D). Las partidas de testeo siguen en "matches".
+-- ============================================================
+
+-- Un torneo: nombre, fecha, online/presencial, tu deck y si es Bo1 o Bo3
+CREATE TABLE IF NOT EXISTS tournaments (
+  id          SERIAL PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  played_on   DATE NOT NULL DEFAULT CURRENT_DATE,
+  mode        TEXT NOT NULL CHECK (mode IN ('online', 'in_person')),
+  best_of     INTEGER NOT NULL DEFAULT 3 CHECK (best_of IN (1, 3)),
+  my_deck_id  INTEGER NOT NULL REFERENCES decks(id),
+  notes       TEXT NOT NULL DEFAULT '',
+  finished_at TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS tournaments_user_idx ON tournaments (user_id, played_on DESC);
+
+-- Cada ronda de un torneo.
+-- id = Intentional Draw, no_show = el rival no se presentó, bye = ronda libre.
+CREATE TABLE IF NOT EXISTS tournament_rounds (
+  id            SERIAL PRIMARY KEY,
+  tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  round_number  INTEGER NOT NULL CHECK (round_number > 0),
+  opp_deck_id   INTEGER REFERENCES decks(id),
+  result        TEXT NOT NULL CHECK (result IN ('win', 'loss', 'tie', 'id', 'no_show', 'bye')),
+  notes         TEXT NOT NULL DEFAULT '',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (tournament_id, round_number),
+  -- Si la ronda se jugó (win/loss/tie), el deck rival es obligatorio
+  CHECK (result NOT IN ('win', 'loss', 'tie') OR opp_deck_id IS NOT NULL)
+);
+
+-- Cada juego dentro de una ronda (hasta 3 en un Bo3)
+CREATE TABLE IF NOT EXISTS round_games (
+  id          SERIAL PRIMARY KEY,
+  round_id    INTEGER NOT NULL REFERENCES tournament_rounds(id) ON DELETE CASCADE,
+  game_number INTEGER NOT NULL CHECK (game_number BETWEEN 1 AND 3),
+  result      TEXT NOT NULL CHECK (result IN ('win', 'loss', 'tie')),
+  went_first  BOOLEAN NOT NULL,
+  UNIQUE (round_id, game_number)
+);

@@ -8,13 +8,14 @@ import deckRoutes from './routes/decks.js';
 import matchRoutes from './routes/matches.js';
 import statsRoutes from './routes/stats.js';
 import myDeckRoutes from './routes/myDecks.js';
+import tournamentRoutes from './routes/tournaments.js';
 
 if (!process.env.JWT_SECRET) {
   throw new Error('Falta JWT_SECRET en el archivo .env');
 }
 
 const app = express();
-app.set('trust proxy', 1); 
+app.set('trust proxy', 1);
 const PORT = process.env.PORT ?? 3000;
 
 app.use(express.json());
@@ -29,6 +30,7 @@ app.use('/api/decks', requireAuth, deckRoutes);
 app.use('/api/matches', requireAuth, matchRoutes);
 app.use('/api/stats', requireAuth, statsRoutes);
 app.use('/api/my-decks', requireAuth, myDeckRoutes);
+app.use('/api/tournaments', requireAuth, tournamentRoutes);
 
 // Cualquier otra ruta /api que no exista → 404 en JSON
 app.use('/api', (req, res) => {
