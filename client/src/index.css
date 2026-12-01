@@ -333,3 +333,44 @@ img { max-width: 100%; }
 }
 
 .playing-with { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- Torneos ---------- */
+
+/* Título de la página con un botón a la derecha */
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h2 { margin: 0; }
+
+/* Formulario de nuevo torneo: un recuadro dentro de la tarjeta */
+.tournament-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+.tournament-form > * { min-width: 0; }
+.form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Lista de torneos */
+.tournament-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tournament-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tournament-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tournament-name { font-weight: 600; }
+.tournament-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+.tournament-record { display: flex; align-items: center; gap: 10px; }
+.record-text { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Estado del torneo */
+.badge.in-progress { background: var(--accent); }
+.badge.finished { background: var(--tie); }
