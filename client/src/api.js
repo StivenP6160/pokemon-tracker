@@ -33,4 +33,22 @@ export const api = {
   createMatch: (match) => request('/matches', { method: 'POST', body: match }),
   deleteMatch: (id) => request(`/matches/${id}`, { method: 'DELETE' }),
   getStats: (filters = {}) => request(`/stats?${new URLSearchParams(filters)}`),
+
+  // ---------- Torneos ----------
+  getTournaments: () => request('/tournaments'),
+  getTournament: (id) => request(`/tournaments/${id}`),
+  createTournament: (tournament) => request('/tournaments', { method: 'POST', body: tournament }),
+  deleteTournament: (id) => request(`/tournaments/${id}`, { method: 'DELETE' }),
+  setTournamentFinished: (id, finished) =>
+    request(`/tournaments/${id}`, { method: 'PATCH', body: { finished } }),
+  getTournamentStats: (filters = {}) =>
+    request(`/tournaments/stats?${new URLSearchParams(filters)}`),
+
+  // ---------- Rondas ----------
+  addRound: (tournamentId, round) =>
+    request(`/tournaments/${tournamentId}/rounds`, { method: 'POST', body: round }),
+  updateRound: (tournamentId, roundId, round) =>
+    request(`/tournaments/${tournamentId}/rounds/${roundId}`, { method: 'PUT', body: round }),
+  deleteRound: (tournamentId, roundId) =>
+    request(`/tournaments/${tournamentId}/rounds/${roundId}`, { method: 'DELETE' }),
 };
