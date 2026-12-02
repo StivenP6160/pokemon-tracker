@@ -7,6 +7,7 @@ import MatchForm from './components/MatchForm.jsx';
 import MatchHistory from './components/MatchHistory.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
 import TournamentsPage from './components/TournamentsPage.jsx';
+import TournamentDetail from './components/TournamentDetail.jsx';
 
 const STORAGE_KEY = 'activeDeckId';
 
@@ -198,6 +199,7 @@ export default function App() {
             }
           />
           <Route path="/torneos" element={<TournamentsPage activeDeck={activeDeck} />} />
+          <Route path="/torneos/:id" element={<TournamentDetail />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api.js';
 import TournamentForm from './TournamentForm.jsx';
-
-// "2026-11-28" → "28 nov 2026"
-function formatDate(isoDate) {
-  // Le agregamos la hora para que JavaScript la lea en tu zona horaria y no se corra un día
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('es-CO', { dateStyle: 'medium' });
-}
+import { formatDate, MODE_LABELS } from '../utils/tournaments.js';
 
 // Del más reciente al más viejo (y si tienen la misma fecha, el último creado primero)
 function sortTournaments(list) {
@@ -88,25 +84,27 @@ export default function TournamentsPage({ activeDeck }) {
       {deckTournaments.length > 0 && (
         <ul className="tournament-list">
           {deckTournaments.map((t) => (
-            <li key={t.id} className="tournament-item">
-              <div className="tournament-info">
-                <span className="tournament-name">{t.name}</span>
-                <span className="tournament-meta">
-                  <span>{formatDate(t.played_on)}</span>
-                  <span>{t.mode === 'online' ? 'Online' : 'Presencial'}</span>
-                  <span>Bo{t.best_of}</span>
-                  <span>{t.rounds} ronda(s)</span>
-                </span>
-              </div>
+            <li key={t.id}>
+              <Link to={`/torneos/${t.id}`} className="tournament-item">
+                <div className="tournament-info">
+                  <span className="tournament-name">{t.name}</span>
+                  <span className="tournament-meta">
+                    <span>{formatDate(t.played_on)}</span>
+                    <span>{MODE_LABELS[t.mode]}</span>
+                    <span>Bo{t.best_of}</span>
+                    <span>{t.rounds} ronda(s)</span>
+                  </span>
+                </div>
 
-              <div className="tournament-record">
-                <span className="record-text">
-                  {t.wins}-{t.losses}-{t.ties}
-                </span>
-                <span className={`badge ${t.finished_at ? 'finished' : 'in-progress'}`}>
-                  {t.finished_at ? 'Finalizado' : 'En curso'}
-                </span>
-              </div>
+                <div className="tournament-record">
+                  <span className="record-text">
+                    {t.wins}-{t.losses}-{t.ties}
+                  </span>
+                  <span className={`badge ${t.finished_at ? 'finished' : 'in-progress'}`}>
+                    {t.finished_at ? 'Finalizado' : 'En curso'}
+                  </span>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>
