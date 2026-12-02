@@ -26,3 +26,13 @@ export function roundRecord(rounds) {
     ties: rounds.filter((r) => ['tie', 'id'].includes(r.result)).length,
   };
 }
+
+// Resultado de la ronda según sus juegos: gana quien ganó más juegos
+// (la misma regla del backend, para mostrar el resultado antes de guardar)
+export function roundResultFromGames(games) {
+  const wins = games.filter((g) => g.result === 'win').length;
+  const losses = games.filter((g) => g.result === 'loss').length;
+  if (wins > losses) return 'win';
+  if (losses > wins) return 'loss';
+  return 'tie';
+}

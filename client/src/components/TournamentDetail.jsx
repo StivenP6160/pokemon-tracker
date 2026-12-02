@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../api.js';
 import DeckIcons from './DeckIcons.jsx';
+import RoundForm from './RoundForm.jsx';
 import { formatDate, MODE_LABELS, ROUND_RESULTS, roundRecord } from '../utils/tournaments.js';
 
 const GAME_LETTERS = { win: 'W', loss: 'L', tie: 'T' };
@@ -22,10 +23,12 @@ function Games({ games }) {
   );
 }
 
-export default function TournamentDetail() {
+export default function TournamentDetail({ decks, onDeckCreated }) {
   const { id } = useParams(); // el número que viene en la URL: /torneos/5 → "5"
   const [tournament, setTournament] = useState(null); // null = todavía cargando
   const [error, setError] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingRound, setEditingRound] = useState(null); // null = ronda nueva
 
   // Pide el torneo al backend cada vez que cambia el id de la URL
   useEffect(() => {
@@ -44,6 +47,52 @@ export default function TournamentDetail() {
       active = false;
     };
   }, [id]);
+
+  function openNewRound() {
+    setEditingRound(null);
+    setFormOpen(true);
+  }
+
+  function openEditRound(round) {
+    setEditingRound(round);
+    setFormOpen(true);
+  }
+
+  function closeRoundForm() {
+    setFormOpen(false);
+    setEditingRound(null);
+  }
+
+  // Guarda la ronda (nueva o editada) y actualiza la pantalla con la respuesta del backend
+  async function handleSaveRound({ oppIcons, ...round }) {
+    let oppDeckId = null;
+
+    // Si hay Pokémon rivales, los convertimos en un deck (lo crea si no existe)
+    if (oppIcons.length > 0) {
+      const opp = await api.resolveDeck(oppIcons);
+      if (opp.created) onDeckCreated(opp.deck);
+      oppDeckId = opp.deck.id;
+    }
+
+    const payload = { ...round, opp_deck_id: oppDeckId };
+    const data = editingRound
+      ? await api.updateRound(tournament.id, editingRound.id, payload)
+      : await api.addRound(tournament.id, payload);
+
+    setTournament(data.tournament);
+    closeRoundForm();
+  }
+
+  async function handleDeleteRound(round) {
+    if (!window.confirm(`¿Borrar la ronda ${round.round_number}?`)) return;
+
+    try {
+      const data = await api.deleteRound(tournament.id, round.id);
+      setTournament(data.tournament);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
 
   if (error) {
     return (
@@ -64,6 +113,8 @@ export default function TournamentDetail() {
 
   const record = roundRecord(tournament.rounds);
   const status = tournament.finished_at ? 'finished' : 'in-progress';
+  const isFinished = Boolean(tournament.finished_at);
+  const lastRoundId = tournament.rounds.at(-1)?.id; // solo la última ronda se puede borrar
 
   return (
     <section className="card">
@@ -95,7 +146,26 @@ export default function TournamentDetail() {
 
       {tournament.notes && <p className="match-notes">{tournament.notes}</p>}
 
-      <h3 className="subtitle">Rondas</h3>
+            <div className="page-head">
+        <h3 className="subtitle">Rondas</h3>
+        {!isFinished && !formOpen && (
+          <button type="button" onClick={openNewRound}>
+            + Agregar ronda
+          </button>
+        )}
+      </div>
+
+      {formOpen && (
+        <RoundForm
+          key={editingRound?.id ?? 'new'}
+          round={editingRound}
+          nextNumber={tournament.rounds.length + 1}
+          bestOf={tournament.best_of}
+          decks={decks}
+          onSubmit={handleSaveRound}
+          onCancel={closeRoundForm}
+        />
+      )}
 
       {tournament.rounds.length === 0 ? (
         <p className="muted">Aún no hay rondas en este torneo.</p>
@@ -108,6 +178,7 @@ export default function TournamentDetail() {
                 <th>Rival</th>
                 <th>Juegos</th>
                 <th>Resultado</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -125,12 +196,31 @@ export default function TournamentDetail() {
                       ) : (
                         <span className="muted">—</span>
                       )}
+                      {round.notes && <span className="round-notes">{round.notes}</span>}
                     </td>
                     <td>
                       <Games games={round.games} />
                     </td>
                     <td>
                       <span className={`badge ${result.className}`}>{result.label}</span>
+                    </td>
+                    <td>
+                      {!isFinished && !formOpen && (
+                        <div className="row-actions">
+                          <button type="button" className="link" onClick={() => openEditRound(round)}>
+                            Editar
+                          </button>
+                          {round.id === lastRoundId && (
+                            <button
+                              type="button"
+                              className="link danger"
+                              onClick={() => handleDeleteRound(round)}
+                            >
+                              Borrar
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

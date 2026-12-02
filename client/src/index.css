@@ -404,3 +404,16 @@ a.tournament-item:hover { border-color: var(--accent); }
 .game-result.loss { background: var(--loss); }
 .game-result.tie { background: var(--tie); }
 .game-turn { font-size: 0.7rem; color: var(--muted); }
+
+/* Formulario de ronda */
+.page-head .subtitle { margin: 0; }
+.games-editor { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.game-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.game-label { min-width: 64px; font-size: 0.9rem; color: var(--muted); }
+.game-row .toggle-group { flex: 1; min-width: 140px; }
+.round-preview { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+
+/* Notas y botones de cada ronda en la tabla */
+.round-notes { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--muted); white-space: pre-wrap; }
+.row-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.row-actions .link { padding: 0; }

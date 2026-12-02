@@ -199,7 +199,10 @@ export default function App() {
             }
           />
           <Route path="/torneos" element={<TournamentsPage activeDeck={activeDeck} />} />
-          <Route path="/torneos/:id" element={<TournamentDetail />} />
+          <Route
+            path="/torneos/:id"
+            element={<TournamentDetail decks={decks} onDeckCreated={addToDeckList} />}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
