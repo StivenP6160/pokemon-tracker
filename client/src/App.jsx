@@ -6,6 +6,8 @@ import DeckSwitcher from './components/DeckSwitcher.jsx';
 import MatchForm from './components/MatchForm.jsx';
 import MatchHistory from './components/MatchHistory.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
+import TournamentsPage from './components/TournamentsPage.jsx';
+import TournamentDetail from './components/TournamentDetail.jsx';
 
 const STORAGE_KEY = 'activeDeckId';
 
@@ -163,6 +165,7 @@ export default function App() {
         <NavLink to="/" end>Estadísticas</NavLink>
         <NavLink to="/partidas">Partidas</NavLink>
         <NavLink to="/historial">Historial</NavLink>
+        <NavLink to="/torneos">Torneos</NavLink>
       </nav>
 
       {loadError && <p className="error">{loadError}</p>}
@@ -194,6 +197,11 @@ export default function App() {
                 onDelete={handleDeleteMatch}
               />
             }
+          />
+          <Route path="/torneos" element={<TournamentsPage activeDeck={activeDeck} />} />
+          <Route
+            path="/torneos/:id"
+            element={<TournamentDetail decks={decks} onDeckCreated={addToDeckList} />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

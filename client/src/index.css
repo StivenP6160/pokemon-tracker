@@ -333,3 +333,101 @@ img { max-width: 100%; }
 }
 
 .playing-with { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- Torneos ---------- */
+
+/* Título de la página con un botón a la derecha */
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.page-head h2 { margin: 0; }
+
+/* Formulario de nuevo torneo: un recuadro dentro de la tarjeta */
+.tournament-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+.tournament-form > * { min-width: 0; }
+.form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Lista de torneos */
+.tournament-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tournament-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tournament-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tournament-name { font-weight: 600; }
+.tournament-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+.tournament-record { display: flex; align-items: center; gap: 10px; }
+.record-text { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Estado del torneo */
+.badge.in-progress { background: var(--accent); }
+.badge.finished { background: var(--tie); }
+
+/* La tarjeta del torneo es un enlace: sin subrayado y con borde amarillo al pasar el mouse */
+a.tournament-item { color: inherit; text-decoration: none; transition: border-color 0.15s; }
+a.tournament-item:hover { border-color: var(--accent); }
+
+/* Pantalla de un torneo */
+.back-link { display: inline-block; margin-bottom: 12px; color: var(--muted); text-decoration: none; font-size: 0.9rem; }
+.back-link:hover { color: var(--text); }
+
+.tournament-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.tournament-header h2 { margin: 0; }
+.tournament-header .record-text { font-size: 1.6rem; }
+
+/* Juegos de una ronda: cuadritos W/L/T con 1st/2nd debajo */
+.games { display: flex; gap: 6px; }
+.game { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.game-result {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #111;
+}
+.game-result.win { background: var(--win); }
+.game-result.loss { background: var(--loss); }
+.game-result.tie { background: var(--tie); }
+.game-turn { font-size: 0.7rem; color: var(--muted); }
+
+/* Formulario de ronda */
+.page-head .subtitle { margin: 0; }
+.games-editor { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.game-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.game-label { min-width: 64px; font-size: 0.9rem; color: var(--muted); }
+.game-row .toggle-group { flex: 1; min-width: 140px; }
+.round-preview { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+
+/* Notas y botones de cada ronda en la tabla */
+.round-notes { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--muted); white-space: pre-wrap; }
+.row-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.row-actions .link { padding: 0; }
+
+/* Barra de acciones al final de la pantalla del torneo */
+.tournament-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.tournament-actions .link { padding: 0; }
+/* Sección de estadísticas de torneos */
+.tournament-stats { margin-top: 24px; }

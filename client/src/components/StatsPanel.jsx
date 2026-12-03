@@ -14,7 +14,7 @@ const EMPTY_MESSAGES = {
   bad: 'No tienes matchups desfavorables (menos de 50%). ¡Bien ahí!',
 };
 
-function RecordBar({ stats }) {
+export function RecordBar({ stats }) {
   if (stats.total === 0) return <div className="record-bar empty" />;
 
   const parts = [
@@ -41,7 +41,7 @@ function RecordBar({ stats }) {
   );
 }
 
-function StatTile({ title, stats }) {
+export function StatTile({ title, stats }) {
   const empty = stats.total === 0;
 
   return (
