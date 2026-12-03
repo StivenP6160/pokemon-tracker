@@ -429,3 +429,5 @@ a.tournament-item:hover { border-color: var(--accent); }
   border-top: 1px solid var(--border);
 }
 .tournament-actions .link { padding: 0; }
+/* Sección de estadísticas de torneos */
+.tournament-stats { margin-top: 24px; }

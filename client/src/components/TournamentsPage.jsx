@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api.js';
 import TournamentForm from './TournamentForm.jsx';
+import TournamentStats from './TournamentStats.jsx';
 import { formatDate, MODE_LABELS } from '../utils/tournaments.js';
 
 // Del más reciente al más viejo (y si tienen la misma fecha, el último creado primero)
@@ -108,6 +109,12 @@ export default function TournamentsPage({ activeDeck }) {
             </li>
           ))}
         </ul>
+      )}
+      {deckTournaments.length > 0 && (
+        <div className="tournament-stats">
+          <h3 className="subtitle">Resumen de tus torneos con este deck</h3>
+          <TournamentStats key={activeDeck.id} deckId={activeDeck.id} />
+        </div>
       )}
     </section>
   );

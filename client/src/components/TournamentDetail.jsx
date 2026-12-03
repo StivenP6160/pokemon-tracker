@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import DeckIcons from './DeckIcons.jsx';
 import RoundForm from './RoundForm.jsx';
+import TournamentStats from './TournamentStats.jsx';
 import { formatDate, MODE_LABELS, ROUND_RESULTS, roundRecord } from '../utils/tournaments.js';
 
 const GAME_LETTERS = { win: 'W', loss: 'L', tie: 'T' };
@@ -260,6 +261,10 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
           </table>
         </div>
       )}
+      <div className="tournament-stats">
+        <h3 className="subtitle">Estadísticas del torneo</h3>
+        <TournamentStats tournamentId={tournament.id} refreshKey={tournament} />
+      </div>
       {!formOpen && (
         <div className="tournament-actions">
           {isFinished ? (
