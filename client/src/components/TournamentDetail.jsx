@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api.js';
 import DeckIcons from './DeckIcons.jsx';
 import RoundForm from './RoundForm.jsx';
@@ -25,10 +25,12 @@ function Games({ games }) {
 
 export default function TournamentDetail({ decks, onDeckCreated }) {
   const { id } = useParams(); // el número que viene en la URL: /torneos/5 → "5"
+  const navigate = useNavigate();
   const [tournament, setTournament] = useState(null); // null = todavía cargando
   const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editingRound, setEditingRound] = useState(null); // null = ronda nueva
+  const [busy, setBusy] = useState(false); // true mientras finaliza, reabre o borra
 
   // Pide el torneo al backend cada vez que cambia el id de la URL
   useEffect(() => {
@@ -91,6 +93,35 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
       setTournament(data.tournament);
     } catch (err) {
       alert(err.message);
+    }
+  }
+
+    // Finaliza el torneo si está en curso, o lo reabre si ya estaba finalizado
+  async function handleToggleFinished() {
+    setBusy(true);
+    try {
+      const data = await api.setTournamentFinished(tournament.id, !tournament.finished_at);
+      setTournament(data.tournament);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeleteTournament() {
+    const ok = window.confirm(
+      `¿Borrar el torneo "${tournament.name}" con todas sus rondas? Esto no se puede deshacer.`
+    );
+    if (!ok) return;
+
+    setBusy(true);
+    try {
+      await api.deleteTournament(tournament.id);
+      navigate('/torneos'); // de vuelta a la lista
+    } catch (err) {
+      alert(err.message);
+      setBusy(false);
     }
   }
 
@@ -227,6 +258,29 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+      {!formOpen && (
+        <div className="tournament-actions">
+          {isFinished ? (
+            <>
+              <span className="muted small">
+                Finalizado el{' '}
+                {new Date(tournament.finished_at).toLocaleDateString('es-CO', { dateStyle: 'medium' })}
+              </span>
+              <button type="button" className="btn-secondary" onClick={handleToggleFinished} disabled={busy}>
+                Reabrir torneo
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={handleToggleFinished} disabled={busy}>
+              Finalizar torneo
+            </button>
+          )}
+
+          <button type="button" className="link danger" onClick={handleDeleteTournament} disabled={busy}>
+            Borrar torneo
+          </button>
         </div>
       )}
     </section>

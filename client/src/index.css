@@ -417,3 +417,15 @@ a.tournament-item:hover { border-color: var(--accent); }
 .round-notes { display: block; margin-top: 4px; font-size: 0.8rem; color: var(--muted); white-space: pre-wrap; }
 .row-actions { display: flex; gap: 12px; justify-content: flex-end; }
 .row-actions .link { padding: 0; }
+
+/* Barra de acciones al final de la pantalla del torneo */
+.tournament-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.tournament-actions .link { padding: 0; }
