@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api } from '../api.js';
 import TournamentForm from './TournamentForm.jsx';
 import TournamentStats from './TournamentStats.jsx';
-import { formatDate, MODE_LABELS } from '../utils/tournaments.js';
+import { formatDate, formatPlacement, MODE_LABELS } from '../utils/tournaments.js';
 
 // Del más reciente al más viejo (y si tienen la misma fecha, el último creado primero)
 function sortTournaments(list) {
@@ -99,6 +99,9 @@ export default function TournamentsPage({ activeDeck }) {
 
                 <div className="tournament-record">
                   <span className="record-text">
+                  {t.finished_at && t.placement && (
+                    <span className="placement">{formatPlacement(t.placement, t.players)}</span>
+                  )}
                     {t.wins}-{t.losses}-{t.ties}
                   </span>
                   <span className={`badge ${t.finished_at ? 'finished' : 'in-progress'}`}>

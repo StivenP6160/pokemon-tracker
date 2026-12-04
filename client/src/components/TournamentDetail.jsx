@@ -4,7 +4,14 @@ import { api } from '../api.js';
 import DeckIcons from './DeckIcons.jsx';
 import RoundForm from './RoundForm.jsx';
 import TournamentStats from './TournamentStats.jsx';
-import { formatDate, MODE_LABELS, ROUND_RESULTS, roundRecord } from '../utils/tournaments.js';
+import FinishForm from './FinishForm.jsx';
+import {
+  formatDate,
+  formatPlacement,
+  MODE_LABELS,
+  ROUND_RESULTS,
+  roundRecord,
+} from '../utils/tournaments.js';
 
 const GAME_LETTERS = { win: 'W', loss: 'L', tie: 'T' };
 
@@ -32,6 +39,7 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingRound, setEditingRound] = useState(null); // null = ronda nueva
   const [busy, setBusy] = useState(false); // true mientras finaliza, reabre o borra
+  const [finishing, setFinishing] = useState(false); // true = formulario de finalizar abierto
 
   // Pide el torneo al backend cada vez que cambia el id de la URL
   useEffect(() => {
@@ -110,6 +118,13 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
     }
   }
 
+  // Finaliza el torneo con el puesto y los jugadores del formulario
+  async function handleFinish(result) {
+    const data = await api.setTournamentFinished(tournament.id, true, result);
+    setTournament(data.tournament);
+    setFinishing(false);
+  }
+
   async function handleDeleteTournament() {
     const ok = window.confirm(
       `¿Borrar el torneo "${tournament.name}" con todas sus rondas? Esto no se puede deshacer.`
@@ -147,6 +162,8 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
   const status = tournament.finished_at ? 'finished' : 'in-progress';
   const isFinished = Boolean(tournament.finished_at);
   const lastRoundId = tournament.rounds.at(-1)?.id; // solo la última ronda se puede borrar
+  // El puesto solo se muestra si el torneo está finalizado
+  const placementText = isFinished ? formatPlacement(tournament.placement, tournament.players) : null;
 
   return (
     <section className="card">
@@ -167,6 +184,7 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
         </div>
 
         <div className="tournament-record">
+          {placementText && <span className="placement">{placementText}</span>}
           <span className="record-text">
             {record.wins}-{record.losses}-{record.ties}
           </span>
@@ -265,7 +283,15 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
         <h3 className="subtitle">Estadísticas del torneo</h3>
         <TournamentStats tournamentId={tournament.id} refreshKey={tournament} />
       </div>
-      {!formOpen && (
+      {!formOpen && finishing && (
+        <FinishForm
+          tournament={tournament}
+          onSubmit={handleFinish}
+          onCancel={() => setFinishing(false)}
+        />
+      )}
+
+      {!formOpen && !finishing && (
         <div className="tournament-actions">
           {isFinished ? (
             <>
@@ -278,7 +304,7 @@ export default function TournamentDetail({ decks, onDeckCreated }) {
               </button>
             </>
           ) : (
-            <button type="button" onClick={handleToggleFinished} disabled={busy}>
+            <button type="button" onClick={() => setFinishing(true)} disabled={busy}>
               Finalizar torneo
             </button>
           )}
