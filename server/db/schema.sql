@@ -103,3 +103,7 @@ CREATE TABLE IF NOT EXISTS round_games (
   went_first  BOOLEAN NOT NULL,
   UNIQUE (round_id, game_number)
 );
+
+-- Puesto final en el torneo y cuántos jugadores había (los dos son opcionales)
+ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS placement INTEGER CHECK (placement > 0);
+ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS players   INTEGER CHECK (players > 1);
