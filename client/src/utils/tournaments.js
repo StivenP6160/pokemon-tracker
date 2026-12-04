@@ -36,3 +36,10 @@ export function roundResultFromGames(games) {
   if (losses > wins) return 'loss';
   return 'tie';
 }
+
+// Puesto para mostrar: "3° de 64", o solo "3°" si no se sabe cuántos jugadores había.
+// Si no hay puesto, devuelve null (no se muestra nada).
+export function formatPlacement(placement, players) {
+  if (!placement) return null;
+  return players ? `${placement}° de ${players}` : `${placement}°`;
+}

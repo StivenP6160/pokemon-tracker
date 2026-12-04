@@ -39,8 +39,8 @@ export const api = {
   getTournament: (id) => request(`/tournaments/${id}`),
   createTournament: (tournament) => request('/tournaments', { method: 'POST', body: tournament }),
   deleteTournament: (id) => request(`/tournaments/${id}`, { method: 'DELETE' }),
-  setTournamentFinished: (id, finished) =>
-    request(`/tournaments/${id}`, { method: 'PATCH', body: { finished } }),
+  setTournamentFinished: (id, finished, extra = {}) =>
+    request(`/tournaments/${id}`, { method: 'PATCH', body: { finished, ...extra } }),
   getTournamentStats: (filters = {}) =>
     request(`/tournaments/stats?${new URLSearchParams(filters)}`),
 
