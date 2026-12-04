@@ -24,6 +24,8 @@ export const api = {
   login: (username, password) =>
     request('/auth/login', { method: 'POST', body: { username, password } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
+  changePassword: (currentPassword, newPassword) =>
+    request('/auth/password', { method: 'PUT', body: { currentPassword, newPassword } }),
   getDecks: () => request('/decks'),
   resolveDeck: (icons) => request('/decks/resolve', { method: 'POST', body: { icons } }),
   getMyDecks: () => request('/my-decks'),

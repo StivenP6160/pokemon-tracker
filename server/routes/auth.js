@@ -97,4 +97,36 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
+// CAMBIAR CONTRASEÑA (solo con sesión iniciada y sabiendo la contraseña actual)
+router.put('/password', requireAuth, authLimiter, async (req, res) => {
+  const { currentPassword, newPassword } = req.body ?? {};
+
+  if (typeof currentPassword !== 'string' || currentPassword.length === 0) {
+    return res.status(400).json({ error: 'Escribe tu contraseña actual' });
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < 8) {
+    return res.status(400).json({ error: 'La contraseña nueva debe tener mínimo 8 caracteres' });
+  }
+  if (newPassword === currentPassword) {
+    return res.status(400).json({ error: 'La contraseña nueva debe ser distinta de la actual' });
+  }
+
+  // Trae la contraseña cifrada guardada del usuario que tiene la sesión
+  const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
+  const user = rows[0];
+  if (!user) {
+    return res.status(404).json({ error: 'Usuario no encontrado' });
+  }
+
+  const currentOk = await bcrypt.compare(currentPassword, user.password_hash);
+  if (!currentOk) {
+    return res.status(400).json({ error: 'La contraseña actual no es correcta' });
+  }
+
+  const newHash = await bcrypt.hash(newPassword, 12);
+  await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [newHash, req.user.id]);
+
+  res.json({ ok: true });
+});
+
 export default router;

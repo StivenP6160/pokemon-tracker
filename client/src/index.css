@@ -435,3 +435,11 @@ a.tournament-item:hover { border-color: var(--accent); }
 /* Puesto final del torneo */
 .placement { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .finish-form { margin: 20px 0 0; }
+
+/* Enlace "Cuenta" en el encabezado */
+.header-link { color: var(--muted); text-decoration: none; font-weight: 500; }
+.header-link:hover,
+.header-link.active { color: var(--text); }
+
+/* Página de cuenta */
+.account-form { max-width: 420px; margin-top: 16px; }
