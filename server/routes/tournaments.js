@@ -29,6 +29,14 @@ function parseId(raw) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+// Número opcional: si no viene (null o undefined) es válido y queda en null.
+// Si viene, tiene que ser un entero mayor o igual a "min".
+function parseOptionalInt(value, min) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (Number.isInteger(value) && value >= min) return { ok: true, value };
+  return { ok: false };
+}
+
 // Agrega los porcentajes a un récord (con 1 decimal)
 function withRates(record) {
   const pct = (n) => (record.total === 0 ? 0 : Math.round((n / record.total) * 1000) / 10);
@@ -63,6 +71,7 @@ async function loadTournament(id, userId) {
   const { rows: found } = await pool.query(
     `SELECT t.id, t.name, to_char(t.played_on, 'YYYY-MM-DD') AS played_on,
             t.mode, t.best_of, t.notes, t.finished_at, t.created_at,
+            t.placement, t.players,
             t.my_deck_id, d.name AS my_deck, d.icons AS my_icons
        FROM tournaments t
        JOIN decks d ON d.id = t.my_deck_id
@@ -262,6 +271,7 @@ router.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT t.id, t.name, to_char(t.played_on, 'YYYY-MM-DD') AS played_on,
             t.mode, t.best_of, t.notes, t.finished_at, t.created_at,
+            t.placement, t.players,
             t.my_deck_id, d.name AS my_deck, d.icons AS my_icons,
             COUNT(r.id)::int AS rounds,
             (COUNT(r.id) FILTER (WHERE r.result IN ('win', 'no_show', 'bye')))::int AS wins,
@@ -331,21 +341,33 @@ router.post('/', async (req, res) => {
   res.status(201).json({ tournament: await loadTournament(rows[0].id, req.user.id) });
 });
 
-// Finalizar o reabrir un torneo: body { finished: true | false }
+// Finalizar o reabrir un torneo.
+// body { finished: true, placement?, players? } → finaliza y guarda el puesto (opcionales)
+// body { finished: false }                     → reabre (el puesto se conserva)
 router.patch('/:id', async (req, res) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Id inválido' });
 
-  const { finished } = req.body ?? {};
+  const { finished, placement, players } = req.body ?? {};
   if (typeof finished !== 'boolean') {
     return res.status(400).json({ error: 'Indica finished: true o false' });
   }
 
+  const place = parseOptionalInt(placement, 1);
+  const total = parseOptionalInt(players, 2);
+  if (!place.ok) return res.status(400).json({ error: 'El puesto debe ser un número entero desde 1' });
+  if (!total.ok) return res.status(400).json({ error: 'Los jugadores deben ser un número entero desde 2' });
+  if (place.value !== null && total.value !== null && place.value > total.value) {
+    return res.status(400).json({ error: 'El puesto no puede ser mayor que el número de jugadores' });
+  }
+
   const { rowCount } = await pool.query(
     `UPDATE tournaments
-        SET finished_at = CASE WHEN $1 THEN COALESCE(finished_at, now()) ELSE NULL END
+        SET finished_at = CASE WHEN $1 THEN COALESCE(finished_at, now()) ELSE NULL END,
+            placement   = CASE WHEN $1 THEN $4::int ELSE placement END,
+            players     = CASE WHEN $1 THEN $5::int ELSE players END
       WHERE id = $2 AND user_id = $3`,
-    [finished, id, req.user.id]
+    [finished, id, req.user.id, place.value, total.value]
   );
   if (rowCount === 0) return res.status(404).json({ error: 'Torneo no encontrado' });
 
