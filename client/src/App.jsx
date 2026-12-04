@@ -8,6 +8,7 @@ import MatchHistory from './components/MatchHistory.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
 import TournamentsPage from './components/TournamentsPage.jsx';
 import TournamentDetail from './components/TournamentDetail.jsx';
+import AccountPage from './components/AccountPage.jsx';
 
 const STORAGE_KEY = 'activeDeckId';
 
@@ -155,9 +156,12 @@ export default function App() {
           <span>
             Hola, <strong>{user.username}</strong>
           </span>
+          <NavLink to="/cuenta" className="header-link">
+            Cuenta
+          </NavLink>
           <button className="btn-secondary" onClick={handleLogout}>
             Cerrar sesión
-          </button>
+          </button> 
         </div>
       </header>
 
@@ -203,6 +207,7 @@ export default function App() {
             path="/torneos/:id"
             element={<TournamentDetail decks={decks} onDeckCreated={addToDeckList} />}
           />
+          <Route path="/cuenta" element={<AccountPage user={user} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
