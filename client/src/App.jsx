@@ -129,6 +129,10 @@ export default function App() {
     }
   }
 
+  function handleResetMatches(deckId) {
+    setMatches((prev) => prev.filter((m) => m.my_deck_id !== deckId));
+  }
+
   async function handleLogout() {
     await api.logout();
     setUser(null);
@@ -178,7 +182,7 @@ export default function App() {
         <Routes>
           <Route
             path="/"
-            element={<StatsPanel key={activeDeckId} activeDeck={activeDeck} matches={matches} />}
+            element={<StatsPanel key={activeDeckId} activeDeck={activeDeck} matches={matches} onReset={handleResetMatches} />}
           />
           <Route
             path="/partidas"

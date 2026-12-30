@@ -104,11 +104,14 @@ function MetaComparison({ mine, meta }) {
   );
 }
 
-export default function StatsPanel({ activeDeck, matches }) {
+export default function StatsPanel({ activeDeck, matches, onReset }) {
   const [oppDeckId, setOppDeckId] = useState('');
   const [matchupFilter, setMatchupFilter] = useState('all');
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState('');
 
   const deckId = activeDeck?.id;
 
@@ -146,6 +149,22 @@ export default function StatsPanel({ activeDeck, matches }) {
     };
   }, [deckId, oppDeckId, matches]);
 
+  const deckMatchCount = matches.filter((m) => m.my_deck_id === deckId).length;
+
+  async function handleConfirmReset() {
+    setResetLoading(true);
+    setResetError('');
+    try {
+      await api.resetMatches(deckId);
+      setShowResetModal(false);
+      onReset(deckId);
+    } catch (err) {
+      setResetError(err.message || 'No se pudo borrar. Intenta de nuevo.');
+    } finally {
+      setResetLoading(false);
+    }
+  }
+
   if (!activeDeck) {
     return (
       <section className="card">
@@ -161,7 +180,49 @@ export default function StatsPanel({ activeDeck, matches }) {
 
   return (
     <section className="card">
-      <h2>Estadísticas · {activeDeck.name}</h2>
+      <div className="stats-header">
+        <h2>Estadísticas · {activeDeck.name}</h2>
+        <button
+          type="button"
+          className="btn-danger-outline"
+          disabled={deckMatchCount === 0}
+          onClick={() => { setResetError(''); setShowResetModal(true); }}
+        >
+          Reiniciar partidas
+        </button>
+      </div>
+
+      {showResetModal && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <h3>¿Borrar las partidas de {activeDeck.name}?</h3>
+            <p>
+              Se eliminará{deckMatchCount !== 1 ? 'n' : ''}{' '}
+              <strong>{deckMatchCount} partida{deckMatchCount !== 1 ? 's' : ''}</strong> de este deck.
+              Esta acción no se puede deshacer.
+            </p>
+            {resetError && <p className="error">{resetError}</p>}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setShowResetModal(false)}
+                disabled={resetLoading}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={handleConfirmReset}
+                disabled={resetLoading}
+              >
+                {resetLoading ? 'Borrando…' : 'Sí, borrar todo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="stats-filters">
         <label>
