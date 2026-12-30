@@ -443,3 +443,30 @@ a.tournament-item:hover { border-color: var(--accent); }
 
 /* Página de cuenta */
 .account-form { max-width: 420px; margin-top: 16px; }
+/* ---------- Reiniciar partidas ---------- */
+.stats-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.stats-header h2 { margin: 0; font-size: 1.1rem; }
+
+.btn-danger { background: var(--loss); color: #fff; }
+.btn-danger:hover:not(:disabled) { filter: brightness(1.15); }
+.btn-danger-outline { background: transparent; color: var(--loss); border: 1px solid var(--loss); font-weight: 500; }
+.btn-danger-outline:hover:not(:disabled) { background: color-mix(in srgb, var(--loss) 12%, transparent); }
+
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: grid; place-items: center;
+  z-index: 100;
+}
+.modal {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  max-width: 400px;
+  width: calc(100% - 32px);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.modal h3 { margin: 0; }
+.modal p { margin: 0; line-height: 1.5; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }

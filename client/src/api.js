@@ -34,6 +34,7 @@ export const api = {
   getMatches: () => request('/matches'),
   createMatch: (match) => request('/matches', { method: 'POST', body: match }),
   deleteMatch: (id) => request(`/matches/${id}`, { method: 'DELETE' }),
+  resetMatches: (deckId) => request(`/matches?my_deck_id=${deckId}`, { method: 'DELETE' }),
   getStats: (filters = {}) => request(`/stats?${new URLSearchParams(filters)}`),
 
   // ---------- Torneos ----------

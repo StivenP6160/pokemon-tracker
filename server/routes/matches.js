@@ -61,6 +61,24 @@ router.post('/', async (req, res) => {
   res.status(201).json({ match: rows[0] });
 });
 
+// Borrar todas las partidas del usuario para un deck (reinicio)
+router.delete('/', async (req, res) => {
+  const deckId = Number(req.query.my_deck_id);
+  if (!Number.isInteger(deckId) || deckId <= 0) {
+    return res.status(400).json({ error: 'Debes indicar un deck válido' });
+  }
+  try {
+    const { rows } = await pool.query(
+      'DELETE FROM matches WHERE user_id = $1 AND my_deck_id = $2 RETURNING id',
+      [req.user.id, deckId]
+    );
+    res.json({ deleted: rows.length });
+  } catch (err) {
+    console.error('reset matches', err);
+    res.status(500).json({ error: 'Error al borrar las partidas' });
+  }
+});
+
 // Borrar una partida
 router.delete('/:id', async (req, res) => {
   const id = Number(req.params.id);
